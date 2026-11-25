@@ -70,12 +70,37 @@ From a machine outside the VPC, use a port-forward instead:
 kubectl -n <namespace> port-forward svc/kdbl-ui 8080:80
 ```
 
-Sign in with the cluster admin token:
+## Sign in
+
+The console asks for a personal access token (`kdblpat_…`).
+
+**Version 0.1.65 and later** create the first administrator of the `default`
+tenant a minute or two after the deployment finishes. In the Google Cloud
+console, open **Kubernetes Engine → Applications** and your app: under
+**K-Lake info**, **Administrator token** → **preview secret data** shows the
+token. Or read it with:
 
 ```bash
-kubectl -n <namespace> get secret kdbl-api-secrets \
-  -o jsonpath='{.data.KDBL_CLUSTER_ADMIN_TOKEN}' | base64 -d
+kubectl -n <namespace> get secret kdbl-initial-admin \
+  -o jsonpath='{.data.token}' | base64 -d; echo
 ```
+
+**Earlier versions** have no administrator yet. Create one; the token is
+printed once, so keep it:
+
+```bash
+kubectl -n <namespace> exec deploy/kdbl-api -c api -- sh -c \
+  'kdbl-control --api-url http://localhost:8080 --api-token "$KDBL_CLUSTER_ADMIN_TOKEN" \
+     onboard default --admin-name admin --principal local:default-admin'
+```
+
+The cluster admin token in the `kdbl-api-secrets` Secret is not a sign-in
+token: it administers the deployment through `kdbl-control` and the API, and
+the console's sign-in page refuses it.
+
+Once you are signed in, mint a token under your own name (**AI access (MCP) →
+Tokens**, **Mint token**) or set up sign-in through your directory, then
+revoke the first token on the same page.
 
 ## Add your first source
 
