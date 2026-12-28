@@ -11,6 +11,8 @@ The app deploys into a namespace of your GKE cluster:
 
 - the K-Lake console and API;
 - the indexing workers and the document extraction fleet;
+- from version 0.1.70, if you choose them: search by meaning, scan reading
+  (OCR), transcription and entity enrichment;
 - a PostgreSQL database and a Valkey queue, each on its own persistent disk.
 
 Your documents stay in your systems and the index stays in your cluster.
@@ -38,9 +40,14 @@ Commitment-based private offers are available. Contact KDBL.
 ## Before you deploy
 
 - **A GKE Standard cluster on x86 nodes.** Autopilot is not supported.
-- **Capacity:** the small size requests about 6 vCPU and 9 GiB of memory. A
-  starting point that also leaves room for more extractors is 3 ×
-  n2-standard-8 nodes.
+- **Capacity:** the small size alone requests about 6 vCPU and 9 GiB of memory.
+  Scan reading, search by meaning and transcription add to that, depending on
+  the workload you enter. As a guide, 500,000 documents with 10% scans in a week
+  needs about 40 free vCPU with semantic search: 7 nodes of 8 vCPU. Pods that do
+  not fit stay Pending until you add nodes.
+- **GPUs are optional.** Google does not add GPU nodes for you: if you choose a
+  GPU in the form, add a node pool with that card, its driver set to `latest`,
+  and autoscaling on. Check your project's GPU quota first; it is often 0.
 - **vCPU quota:** a new project's default is 24 vCPU across all regions.
 - **Zone capacity:** if node creation waits on
   `ZONE_RESOURCE_POOL_EXHAUSTED`, add a node pool in another zone of the same
@@ -50,15 +57,21 @@ Commitment-based private offers are available. Contact KDBL.
 
 1. Open the K-Lake listing in Google Cloud Marketplace and click **Configure**.
 2. Choose a cluster and a namespace. Use one namespace per K-Lake deployment.
-3. Choose a **deployment size** (small, medium or large) and a **storage
-   class** (SSD is recommended).
-4. Click **Deploy**. All pods are ready about three minutes later. Some restart
+3. Choose a **deployment size** (small, medium, large or enterprise) and a
+   **storage class** (SSD is recommended).
+4. From version 0.1.70, describe the work: how many documents, how many pages in
+   each, how many are scans, the hours of recordings, and how soon the first
+   index should finish. K-Lake sets the number of pods from your answers.
+   Semantic search is on unless you turn it off.
+5. Leave **Console access** on `internalLB` for a private address. `publicLB`
+   gives a public one and needs the IP ranges you allow.
+6. Click **Deploy**. All pods are ready about three minutes later. Some restart
    once or twice while the database comes up; that is expected.
 
 ## Open the console
 
-The console is published on an **internal** load balancer: a private IP
-reachable from your VPC, peered networks and VPN.
+By default the console is published on an **internal** load balancer: a private
+IP reachable from your VPC, peered networks and VPN.
 
 ```bash
 kubectl -n <namespace> get svc kdbl-ui     # EXTERNAL-IP is the private address
@@ -129,10 +142,13 @@ Each row is one billing dimension for one hour, with its status: `accepted`
 
 ## Upgrade
 
-Deploying a newer version over an existing deployment from the Marketplace
-page replaces generated credentials. Upgrade with Helm instead, or deploy the
-new version to a new namespace and move your sources. Contact KDBL support for
-the upgrade procedure for your version.
+**Do not deploy a newer version over an existing deployment from the Marketplace
+page.** It stops K-Lake, and stored credentials can be lost. If it has already
+happened, do not restart or delete any pod, and contact KDBL support.
+
+To upgrade, contact KDBL support for the procedure for your version, or deploy
+the new version to a new namespace and add your sources there. See the
+[upgrade notes](https://docs.kdbl.com/latest/UPGRADING/).
 
 ## Remove
 
